@@ -43,6 +43,7 @@ let initialDone = false, dividerDone = false, lastReadTs = 0;
 let pendingImg = null, pendingReply = null;
 let audioCtx = null, typingWrite = 0, typingStop = null, readTimer = null;
 let actionTarget = null;
+let pendingJoin = null;
 
 const timeFmt = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { hour: "2-digit", minute: "2-digit" });
 const dayFmt = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "long" });
@@ -97,8 +98,21 @@ function onReady() {
 
 function route() {
   const m = (location.hash || "").match(/r=([a-z0-9]+)/i);
-  if (m) openRoom(m[1]);
-  else showHome();
+  const savedName = (localStorage.getItem("dd_name") || "").trim();
+  if (m && savedName) { pendingJoin = null; setJoinMode(false); openRoom(m[1]); }
+  else if (m) { pendingJoin = m[1]; showHome(); setJoinMode(true); }
+  else { pendingJoin = null; showHome(); setJoinMode(false); }
+}
+
+function setJoinMode(on) {
+  createBtn.textContent = on ? "دخول الغرفة" : "إنشاء غرفة";
+  const roomField = roomInput.closest(".field");
+  if (roomField) roomField.style.display = on ? "none" : "";
+  const hint = document.querySelector(".hint");
+  if (hint) hint.textContent = on
+    ? "اكتب اسمك وهتدخل الغرفة على طول."
+    : "هتاخد لينك تبعته لأي حد، وأول ما يفتحه هيدخل الغرفة معاك.";
+  if (on) nameInput.focus();
 }
 
 function showHome() {
@@ -138,7 +152,19 @@ function renderRecent() {
 }
 
 async function createRoom() {
-  const name = (nameInput.value || "").trim() || "ضيف";
+  const typed = (nameInput.value || "").trim();
+  if (pendingJoin) {
+    if (!typed) { toast("اكتب اسمك الأول"); nameInput.focus(); return; }
+    myName = typed;
+    localStorage.setItem("dd_name", typed);
+    const id = pendingJoin;
+    pendingJoin = null;
+    setJoinMode(false);
+    location.hash = "r=" + id;
+    openRoom(id);
+    return;
+  }
+  const name = typed || "ضيف";
   myName = name;
   localStorage.setItem("dd_name", name);
   const id = Math.random().toString(36).slice(2, 10);
