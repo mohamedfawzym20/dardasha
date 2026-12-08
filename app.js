@@ -234,6 +234,14 @@ async function openRoom(id) {
     }
   } catch (e) { console.error(e); }
 
+  // register membership: rules only let members read/write a room
+  try {
+    await set(ref(db, "rooms/" + id + "/members/" + uid), { name: myName || "ضيف", joinedAt: Date.now() });
+  } catch (e) {
+    console.error(e);
+    toast("مش قادر أدخل الغرفة، جرّب تحديث الصفحة");
+  }
+
   onValue(ref(db, "rooms/" + id + "/meta"), (s) => {
     roomMeta = s.val() || {};
     const n = roomMeta.name || "دردشة";
